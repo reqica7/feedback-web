@@ -1,0 +1,82 @@
+<main class="page">
+  <header class="header">
+    <h1>Event feedback</h1>
+    <p>Share your experience for a specific event.</p>
+  </header>
+
+  @if (errorMessage()) {
+    <p class="banner error" role="alert">{{ errorMessage() }}</p>
+  }
+
+  @if (successMessage()) {
+    <p class="banner success" role="status">{{ successMessage() }}</p>
+  }
+
+  <form class="card" [formGroup]="form" (ngSubmit)="submit()">
+    <label>
+      Event
+      <select
+        formControlName="eventSlug"
+        (change)="onEventChange(form.controls.eventSlug.value)"
+      >
+        @for (event of events(); track event.id) {
+          <option [value]="event.slug">{{ event.name }}</option>
+        }
+      </select>
+    </label>
+
+    @if (selectedEvent()?.description) {
+      <p class="event-hint">{{ selectedEvent()!.description }}</p>
+    }
+
+    <label>
+      Full name
+      <input type="text" formControlName="name" autocomplete="name" />
+      @if (form.controls.name.touched && form.controls.name.invalid) {
+        <span class="field-error">Name is required.</span>
+      }
+    </label>
+
+    <label>
+      Email
+      <input type="email" formControlName="email" autocomplete="email" />
+      @if (form.controls.email.touched && form.controls.email.invalid) {
+        <span class="field-error">Enter a valid email.</span>
+      }
+    </label>
+
+    <label>
+      Phone
+      <input type="tel" formControlName="phone" autocomplete="tel" />
+      @if (form.controls.phone.touched && form.controls.phone.invalid) {
+        <span class="field-error">Phone is required.</span>
+      }
+    </label>
+
+    <label>
+      Rating (1–5)
+      <input type="number" formControlName="rate" min="1" max="5" />
+      @if (form.controls.rate.touched && form.controls.rate.invalid) {
+        <span class="field-error">Rate must be between 1 and 5.</span>
+      }
+    </label>
+
+    <label>
+      Feedback
+      <textarea
+        formControlName="description"
+        rows="5"
+        placeholder="Tell us about your experience..."
+      ></textarea>
+      @if (
+        form.controls.description.touched && form.controls.description.invalid
+      ) {
+        <span class="field-error">Feedback description is required.</span>
+      }
+    </label>
+
+    <button type="submit" [disabled]="loading() || form.invalid">
+      {{ loading() ? 'Submitting...' : 'Submit feedback' }}
+    </button>
+  </form>
+</main>
