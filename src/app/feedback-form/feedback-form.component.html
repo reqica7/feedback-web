@@ -1,8 +1,10 @@
 <main class="page">
-  <nav class="top-nav">
-    <a routerLink="/admin">Admin</a>
-    <button type="button" class="secondary" (click)="logout()">Log out</button>
-  </nav>
+  @if (!tokenRoute()) {
+    <nav class="top-nav">
+      <a routerLink="/admin">Admin</a>
+      <button type="button" class="secondary" (click)="logout()">Log out</button>
+    </nav>
+  }
 
   <header class="header">
     <h1>Event feedback</h1>
@@ -17,19 +19,21 @@
     <p class="banner success" role="status">{{ successMessage() }}</p>
   }
 
-  <form class="event-card" [formGroup]="eventForm">
-    <label>
-      Event
-      <select
-        formControlName="eventToken"
-        (change)="onEventChange(eventForm.controls.eventToken.value)"
-      >
-        @for (event of events(); track event.id) {
-          <option [value]="event.eventToken">{{ event.name }}</option>
-        }
-      </select>
-    </label>
-  </form>
+  @if (!tokenRoute()) {
+    <form class="event-card" [formGroup]="eventForm">
+      <label>
+        Event
+        <select
+          formControlName="eventToken"
+          (change)="onEventChange(eventForm.controls.eventToken.value)"
+        >
+          @for (event of events(); track event.id) {
+            <option [value]="event.eventToken">{{ event.name }}</option>
+          }
+        </select>
+      </label>
+    </form>
+  }
 
   @if (selectedEvent(); as event) {
     <form class="card" [formGroup]="answerForm" (ngSubmit)="submit()">
@@ -50,8 +54,7 @@
           }
 
           @if (
-            answerForm.controls[field.fieldId].touched &&
-            answerForm.controls[field.fieldId].invalid
+            answerForm.controls[field.fieldId].touched && answerForm.controls[field.fieldId].invalid
           ) {
             <span class="field-error">{{ field.label }} is required.</span>
           }
