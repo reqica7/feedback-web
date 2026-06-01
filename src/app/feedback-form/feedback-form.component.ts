@@ -1,50 +1,54 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import {
-  FormBuilder,
+  FormControl,
+  FormGroup,
+  FormRecord,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { EventDetail, EventSummary } from '../models/event.model';
+import { AuthService } from '../services/auth.service';
 import { FeedbackApiService } from '../services/feedback-api.service';
-import { EventSummary } from '../models/event.model';
 
 @Component({
   selector: 'app-feedback-form',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './feedback-form.component.html',
   styleUrl: './feedback-form.component.scss',
 })
 export class FeedbackFormComponent implements OnInit {
-  private readonly fb = inject(FormBuilder);
   private readonly api = inject(FeedbackApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   protected readonly events = signal<EventSummary[]>([]);
-  protected readonly selectedEvent = signal<EventSummary | null>(null);
+  protected readonly selectedEvent = signal<EventDetail | null>(null);
   protected readonly loading = signal(false);
   protected readonly successMessage = signal<string | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
 
-  protected readonly form = this.fb.nonNullable.group({
-    eventSlug: ['', Validators.required],
-    name: ['', [Validators.required, Validators.maxLength(120)]],
-    email: ['', [Validators.required, Validators.email]],
-    phone: ['', [Validators.required, Validators.maxLength(30)]],
-    description: ['', [Validators.required, Validators.maxLength(2000)]],
-    rate: [5, [Validators.required, Validators.min(1), Validators.max(5)]],
+  protected readonly eventForm = new FormGroup({
+    eventToken: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
   });
+
+  protected readonly answerForm = new FormRecord<FormControl<string>>({});
 
   ngOnInit(): void {
     this.api.getEvents().subscribe({
       next: (events) => {
         this.events.set(events);
-        const slug = this.route.snapshot.paramMap.get('eventSlug');
-        if (slug) {
-          this.form.patchValue({ eventSlug: slug });
-          this.onEventChange(slug);
-        } else if (events.length > 0) {
-          this.form.patchValue({ eventSlug: events[0].slug });
-          this.onEventChange(events[0].slug);
+        const eventToken = this.route.snapshot.paramMap.get('eventToken');
+        const firstToken = events[0]?.eventToken;
+        const tokenToLoad = eventToken ?? firstToken;
+
+        if (tokenToLoad) {
+          this.eventForm.patchValue({ eventToken: tokenToLoad });
+          this.onEventChange(tokenToLoad);
         }
       },
       error: () =>
@@ -54,42 +58,84 @@ export class FeedbackFormComponent implements OnInit {
     });
   }
 
-  protected onEventChange(slug: string): void {
-    const event = this.events().find((item) => item.slug === slug) ?? null;
-    this.selectedEvent.set(event);
-    this.successMessage.set(null);
-    this.errorMessage.set(null);
-  }
-
-  protected submit(): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    const { eventSlug, ...payload } = this.form.getRawValue();
+  protected onEventChange(eventToken: string): void {
     this.loading.set(true);
     this.successMessage.set(null);
     this.errorMessage.set(null);
 
-    this.api.submitFeedback(eventSlug, payload).subscribe({
+    this.api.getEvent(eventToken).subscribe({
+      next: (event) => {
+        this.loading.set(false);
+        this.selectedEvent.set(event);
+        this.rebuildAnswerForm(event);
+      },
+      error: () => {
+        this.loading.set(false);
+        this.selectedEvent.set(null);
+        this.errorMessage.set('Could not load the selected event.');
+      },
+    });
+  }
+
+  protected submit(): void {
+    if (this.eventForm.invalid || this.answerForm.invalid) {
+      this.eventForm.markAllAsTouched();
+      this.answerForm.markAllAsTouched();
+      return;
+    }
+
+    const event = this.selectedEvent();
+    const eventToken = this.eventForm.controls.eventToken.value;
+
+    if (!event) {
+      return;
+    }
+
+    const values = this.answerForm.getRawValue();
+    const payload = {
+      answers: event.formFields.map((field) => ({
+        fieldId: field.fieldId,
+        value: values[field.fieldId] ?? '',
+      })),
+    };
+
+    this.loading.set(true);
+    this.successMessage.set(null);
+    this.errorMessage.set(null);
+
+    this.api.submitFeedback(eventToken, payload).subscribe({
       next: (response) => {
         this.loading.set(false);
         this.successMessage.set(
-          `Thank you! Your feedback for "${response.event.name}" was saved.`,
+          `Thank you! Your feedback for "${response.event?.name ?? event.name}" was saved.`,
         );
-        this.form.patchValue({
-          name: '',
-          email: '',
-          phone: '',
-          description: '',
-          rate: 5,
-        });
+        this.rebuildAnswerForm(event);
       },
       error: () => {
         this.loading.set(false);
         this.errorMessage.set('Failed to submit feedback. Please try again.');
       },
     });
+  }
+
+  protected logout(): void {
+    this.auth.logout();
+    this.router.navigateByUrl('/');
+  }
+
+  private rebuildAnswerForm(event: EventDetail): void {
+    Object.keys(this.answerForm.controls).forEach((fieldId) => {
+      this.answerForm.removeControl(fieldId);
+    });
+
+    for (const field of event.formFields) {
+      this.answerForm.addControl(
+        field.fieldId,
+        new FormControl('', {
+          nonNullable: true,
+          validators: field.required ? [Validators.required] : [],
+        }),
+      );
+    }
   }
 }
