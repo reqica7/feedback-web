@@ -1,0 +1,55 @@
+<main class="page">
+  <header class="header">
+    <div>
+      <p class="eyebrow">Signed in as {{ username() ?? 'admin' }}</p>
+      <h1>Admin responses</h1>
+    </div>
+    <nav>
+      <a routerLink="/feedback">Feedback form</a>
+      <button type="button" class="secondary" (click)="logout()">Log out</button>
+    </nav>
+  </header>
+
+  @if (errorMessage()) {
+    <p class="banner error" role="alert">{{ errorMessage() }}</p>
+  }
+
+  <form class="toolbar" [formGroup]="form">
+    <label>
+      Event
+      <select
+        formControlName="eventToken"
+        (change)="loadResponses(form.controls.eventToken.value)"
+      >
+        @for (event of events(); track event.id) {
+          <option [value]="event.eventToken">{{ event.name }}</option>
+        }
+      </select>
+    </label>
+  </form>
+
+  <section class="responses" aria-live="polite">
+    @if (loading()) {
+      <p class="empty">Loading responses...</p>
+    } @else if (responses().length === 0) {
+      <p class="empty">No responses for this event yet.</p>
+    } @else {
+      @for (response of responses(); track response.responseId) {
+        <article class="response-card">
+          <header>
+            <strong>{{ response.submissionDate | date: 'medium' }}</strong>
+          </header>
+
+          <dl>
+            @for (answer of response.answers; track answer.answerId) {
+              <div>
+                <dt>{{ answer.field.label }}</dt>
+                <dd>{{ answer.value }}</dd>
+              </div>
+            }
+          </dl>
+        </article>
+      }
+    }
+  </section>
+</main>

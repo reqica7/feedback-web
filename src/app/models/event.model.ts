@@ -1,23 +1,52 @@
+export interface EventFormField {
+  fieldId: string;
+  label: string;
+  type: string;
+  options: Record<string, unknown> | null;
+  required: boolean;
+}
+
 export interface EventSummary {
   id: string;
   name: string;
-  slug: string;
-  description: string | null;
+  eventId: string | null;
+  eventToken: string;
+  workOrderId: string | null;
+  createdDate: string;
+}
+
+export interface EventDetail extends EventSummary {
+  formFields: EventFormField[];
 }
 
 export interface FeedbackPayload {
-  name: string;
-  email: string;
-  phone: string;
-  description: string;
-  rate: number;
+  answers: {
+    fieldId: string;
+    value: string;
+  }[];
 }
 
-export interface FeedbackResponse extends FeedbackPayload {
-  id: string;
-  createdAt: string;
-  event: {
+export interface FeedbackResponse {
+  responseId: string;
+  submissionDate: string;
+  answers: {
+    answerId: string;
+    fieldId?: string;
+    value: string;
+    field: {
+      label: string;
+      type: string;
+    };
+  }[];
+  event?: {
     name: string;
-    slug: string;
+    eventId: string | null;
   };
+}
+
+export interface LoginResponse {
+  token: string;
+  username: string;
+  role: string;
+  expiresAt: string;
 }

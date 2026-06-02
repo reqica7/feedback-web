@@ -1,0 +1,33 @@
+<main class="page">
+  <section class="card">
+    <header>
+      <p class="eyebrow">Temporary access</p>
+      <h1>Login</h1>
+      <p>Sign in to continue to the event feedback form.</p>
+    </header>
+
+    @if (errorMessage()) {
+      <p class="banner error" role="alert">{{ errorMessage() }}</p>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <label>
+        Username
+        <input type="text" formControlName="username" autocomplete="username" />
+      </label>
+
+      <label>
+        Password
+        <input
+          type="password"
+          formControlName="password"
+          autocomplete="current-password"
+        />
+      </label>
+
+      <button type="submit" [disabled]="loading() || form.invalid">
+        {{ loading() ? 'Signing in...' : 'Log in' }}
+      </button>
+    </form>
+  </section>
+</main>
