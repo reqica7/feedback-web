@@ -1,9 +1,11 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import {
+  AbstractControl,
   FormControl,
   FormGroup,
   FormRecord,
   ReactiveFormsModule,
+  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -26,6 +28,7 @@ export class FeedbackFormComponent implements OnInit {
   protected readonly events = signal<EventSummary[]>([]);
   protected readonly selectedEvent = signal<EventDetail | null>(null);
   protected readonly loading = signal(false);
+  protected readonly tokenRoute = signal(false);
   protected readonly successMessage = signal<string | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
 
@@ -39,22 +42,26 @@ export class FeedbackFormComponent implements OnInit {
   protected readonly answerForm = new FormRecord<FormControl<string>>({});
 
   ngOnInit(): void {
+    const eventToken = this.route.snapshot.paramMap.get('eventToken');
+
+    if (eventToken) {
+      this.tokenRoute.set(true);
+      this.eventForm.patchValue({ eventToken });
+      this.onEventChange(eventToken);
+      return;
+    }
+
     this.api.getEvents().subscribe({
       next: (events) => {
         this.events.set(events);
-        const eventToken = this.route.snapshot.paramMap.get('eventToken');
         const firstToken = events[0]?.eventToken;
-        const tokenToLoad = eventToken ?? firstToken;
 
-        if (tokenToLoad) {
-          this.eventForm.patchValue({ eventToken: tokenToLoad });
-          this.onEventChange(tokenToLoad);
+        if (firstToken) {
+          this.eventForm.patchValue({ eventToken: firstToken });
+          this.onEventChange(firstToken);
         }
       },
-      error: () =>
-        this.errorMessage.set(
-          'Could not load events. Is the API running on port 3000?',
-        ),
+      error: () => this.errorMessage.set('Could not load events. Is the API running on port 3000?'),
     });
   }
 
@@ -72,7 +79,11 @@ export class FeedbackFormComponent implements OnInit {
       error: () => {
         this.loading.set(false);
         this.selectedEvent.set(null);
-        this.errorMessage.set('Could not load the selected event.');
+        this.errorMessage.set(
+          this.tokenRoute()
+            ? 'This feedback link is invalid or no longer available.'
+            : 'Could not load the selected event.',
+        );
       },
     });
   }
@@ -93,10 +104,14 @@ export class FeedbackFormComponent implements OnInit {
 
     const values = this.answerForm.getRawValue();
     const payload = {
-      answers: event.formFields.map((field) => ({
-        fieldId: field.fieldId,
-        value: values[field.fieldId] ?? '',
-      })),
+      answers: event.formFields
+        .map((field) => ({
+          fieldId: field.fieldId,
+          value: (values[field.fieldId] ?? '').trim(),
+          required: field.required,
+        }))
+        .filter((answer) => answer.required || answer.value.length > 0)
+        .map(({ fieldId, value }) => ({ fieldId, value })),
     };
 
     this.loading.set(true);
@@ -133,9 +148,14 @@ export class FeedbackFormComponent implements OnInit {
         field.fieldId,
         new FormControl('', {
           nonNullable: true,
-          validators: field.required ? [Validators.required] : [],
+          validators: field.required ? [Validators.required, nonBlankValidator] : [],
         }),
       );
     }
   }
+}
+
+function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
+  const value = String(control.value ?? '');
+  return value.trim().length > 0 ? null : { required: true };
 }

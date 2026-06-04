@@ -7,11 +7,7 @@ import { authGuard } from './services/auth.guard';
 export const routes: Routes = [
   { path: '', component: AdminLoginComponent },
   { path: 'feedback', component: FeedbackFormComponent, canActivate: [authGuard] },
-  {
-    path: 'events/:eventToken',
-    component: FeedbackFormComponent,
-    canActivate: [authGuard],
-  },
+  { path: 'events/:eventToken', component: FeedbackFormComponent },
   { path: 'admin/login', redirectTo: '' },
   { path: 'admin', component: AdminDashboardComponent, canActivate: [authGuard] },
   { path: '**', redirectTo: '' },
